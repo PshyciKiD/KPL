@@ -3,6 +3,7 @@ package com.example.kpl
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -130,32 +131,159 @@ fun StandingsScreenContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MatchesScreen(viewModel: TournamentViewModel) {
     val matches by viewModel.matches.collectAsState(initial = emptyList())
+    val teams by viewModel.teams.collectAsState(initial = emptyList())
+
+    var homeTeamExpanded by remember { mutableStateOf(false) }
+    var awayTeamExpanded by remember { mutableStateOf(false) }
+    var selectedHomeTeam by remember { mutableStateOf<Team?>(null) }
+    var selectedAwayTeam by remember { mutableStateOf<Team?>(null) }
+    
+    var matchToScore by remember { mutableStateOf<com.example.kpl.data.Match?>(null) }
+    var homeScoreInput by remember { mutableStateOf("") }
+    var awayScoreInput by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Create Match", style = MaterialTheme.typography.titleLarge)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            // Home Team Dropdown
+            ExposedDropdownMenuBox(
+                expanded = homeTeamExpanded,
+                onExpandedChange = { homeTeamExpanded = it },
+                modifier = Modifier.weight(1f).padding(end = 4.dp)
+            ) {
+                OutlinedTextField(
+                    value = selectedHomeTeam?.name ?: "Home Team",
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = homeTeamExpanded) },
+                    modifier = Modifier.menuAnchor()
+                )
+                ExposedDropdownMenu(expanded = homeTeamExpanded, onDismissRequest = { homeTeamExpanded = false }) {
+                    teams.forEach { team ->
+                        DropdownMenuItem(
+                            text = { Text(team.name) },
+                            onClick = { selectedHomeTeam = team; homeTeamExpanded = false }
+                        )
+                    }
+                }
+            }
+            
+            // Away Team Dropdown
+            ExposedDropdownMenuBox(
+                expanded = awayTeamExpanded,
+                onExpandedChange = { awayTeamExpanded = it },
+                modifier = Modifier.weight(1f).padding(start = 4.dp)
+            ) {
+                OutlinedTextField(
+                    value = selectedAwayTeam?.name ?: "Away Team",
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = awayTeamExpanded) },
+                    modifier = Modifier.menuAnchor()
+                )
+                ExposedDropdownMenu(expanded = awayTeamExpanded, onDismissRequest = { awayTeamExpanded = false }) {
+                    teams.forEach { team ->
+                        DropdownMenuItem(
+                            text = { Text(team.name) },
+                            onClick = { selectedAwayTeam = team; awayTeamExpanded = false }
+                        )
+                    }
+                }
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (selectedHomeTeam != null && selectedAwayTeam != null && selectedHomeTeam != selectedAwayTeam) {
+                    viewModel.addMatch(selectedHomeTeam!!, selectedAwayTeam!!)
+                    selectedHomeTeam = null
+                    selectedAwayTeam = null
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Add Match")
+        }
 
+        Spacer(modifier = Modifier.height(16.dp))
         Text("Fixtures & Results", style = MaterialTheme.typography.titleLarge)
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn {
             items(matches) { match ->
-                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clickable { if (!match.isCompleted) matchToScore = match }
+                ) {
                     Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(match.homeTeamName)
                         if (match.isCompleted) {
                             Text("${match.homeScore} - ${match.awayScore}")
                         } else {
-                            Text("vs")
+                            Text("vs (Tap to score)")
                         }
                         Text(match.awayTeamName)
                     }
                 }
             }
         }
+    }
+
+    // Score Entry Dialog
+    if (matchToScore != null) {
+        AlertDialog(
+            onDismissRequest = { matchToScore = null },
+            title = { Text("Enter Score") },
+            text = {
+                Column {
+                    Text("${matchToScore!!.homeTeamName} vs ${matchToScore!!.awayTeamName}")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row {
+                        OutlinedTextField(
+                            value = homeScoreInput,
+                            onValueChange = { homeScoreInput = it },
+                            label = { Text("Home") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedTextField(
+                            value = awayScoreInput,
+                            onValueChange = { awayScoreInput = it },
+                            label = { Text("Away") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val hScore = homeScoreInput.toIntOrNull()
+                    val aScore = awayScoreInput.toIntOrNull()
+                    if (hScore != null && aScore != null) {
+                        viewModel.updateMatchResult(matchToScore!!, hScore, aScore)
+                        matchToScore = null
+                        homeScoreInput = ""
+                        awayScoreInput = ""
+                    }
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { matchToScore = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

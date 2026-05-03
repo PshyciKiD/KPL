@@ -12,6 +12,9 @@ interface TournamentDao {
     @Query("SELECT * FROM teams ORDER BY points DESC, wins DESC")
     fun getAllTeams(): Flow<List<Team>>
 
+    @Query("SELECT * FROM teams WHERE id = :id")
+    suspend fun getTeamById(id: Int): Team?
+
     @Update
     suspend fun updateTeam(team: Team)
 

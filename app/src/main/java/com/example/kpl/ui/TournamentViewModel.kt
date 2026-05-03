@@ -42,9 +42,48 @@ class TournamentViewModel(application: Application) : AndroidViewModel(applicati
             val updatedMatch = match.copy(homeScore = homeScore, awayScore = awayScore, isCompleted = true)
             dao.updateMatch(updatedMatch)
 
-            // 2. Adjust Team Standings (Simplified logic)
-            // In a real app, you would fetch teams, update wins/losses/points and save back.
-            // For now, we follow the user's provided snippet.
+            // 2. Adjust Team Standings
+            val homeTeam = dao.getTeamById(match.homeTeamId)
+            val awayTeam = dao.getTeamById(match.awayTeamId)
+
+            if (homeTeam != null && awayTeam != null) {
+                var hWins = homeTeam.wins
+                var hDraws = homeTeam.draws
+                var hLosses = homeTeam.losses
+                var hPoints = homeTeam.points
+
+                var aWins = awayTeam.wins
+                var aDraws = awayTeam.draws
+                var aLosses = awayTeam.losses
+                var aPoints = awayTeam.points
+
+                if (homeScore > awayScore) {
+                    hWins++
+                    hPoints += 3
+                    aLosses++
+                } else if (homeScore < awayScore) {
+                    aWins++
+                    aPoints += 3
+                    hLosses++
+                } else {
+                    hDraws++
+                    hPoints += 1
+                    aDraws++
+                    aPoints += 1
+                }
+
+                val updatedHome = homeTeam.copy(
+                    matchesPlayed = homeTeam.matchesPlayed + 1,
+                    wins = hWins, draws = hDraws, losses = hLosses, points = hPoints
+                )
+                val updatedAway = awayTeam.copy(
+                    matchesPlayed = awayTeam.matchesPlayed + 1,
+                    wins = aWins, draws = aDraws, losses = aLosses, points = aPoints
+                )
+
+                dao.updateTeam(updatedHome)
+                dao.updateTeam(updatedAway)
+            }
         }
     }
 }
